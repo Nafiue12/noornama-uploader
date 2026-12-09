@@ -1,10 +1,11 @@
 name: Noornama YouTube Auto Upload
 
 on:
-  schedule:
-    # Runs daily at 13:00 UTC (7:00 PM Bangladesh Time)
-    - cron: '0 13 * * *'
-  workflow_dispatch:
+    schedule:
+    # Runs daily at 09:00 UTC (3:00 PM BST) and 14:00 UTC (8:00 PM BST)
+    - cron: '0 9 * * *'
+    - cron: '0 14 * * *'
+
 
 jobs:
   upload:
