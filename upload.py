@@ -2,6 +2,7 @@ import io
 import json
 import os
 import tempfile
+import time
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
@@ -95,8 +96,13 @@ def upload_video(youtube, video_path, meta):
         "status": status_body,
     }
 
+    parts = "snippet,status"
+    if meta.get("localizations"):
+        body["localizations"] = meta["localizations"]
+        parts = "snippet,status,localizations"
+
     media = MediaFileUpload(video_path, mimetype="video/mp4", resumable=True)
-    request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
+    request = youtube.videos().insert(part=parts, body=body, media_body=media)
 
     response = None
     while response is None:
@@ -121,22 +127,29 @@ def upload_thumbnail(youtube, video_id, thumb_path):
 
 
 def upload_caption(youtube, video_id, srt_path, language, name):
-    try:
-        youtube.captions().insert(
-            part="snippet",
-            body={
-                "snippet": {
-                    "videoId": video_id,
-                    "language": language,
-                    "name": name,
-                    "isDraft": False,
-                }
-            },
-            media_body=MediaFileUpload(srt_path, mimetype="application/octet-stream"),
-        ).execute()
-        print(f"Caption uploaded: {name} ({language})")
-    except Exception as exc:
-        print(f"Warning: Could not upload {language} caption ({exc})")
+    for attempt in (1, 2):
+        try:
+            youtube.captions().insert(
+                part="snippet",
+                body={
+                    "snippet": {
+                        "videoId": video_id,
+                        "language": language,
+                        "name": name,
+                        "isDraft": False,
+                    }
+                },
+                media_body=MediaFileUpload(srt_path, mimetype="application/octet-stream"),
+            ).execute()
+            print(f"Caption uploaded: {name} ({language})")
+            return True
+        except Exception as exc:
+            if attempt == 1:
+                print(f"Caption upload ({language}) attempt 1 failed ({exc}); retrying in 5s...")
+                time.sleep(5)
+            else:
+                print(f"Warning: Could not upload {language} caption after retry ({exc})")
+                return False
 
 
 def move_folder(drive, folder_id, old_parent_id, new_parent_id):
@@ -193,6 +206,10 @@ def main():
                 download_file(drive, file_map[thumb_name], thumb_path)
                 upload_thumbnail(youtube, video_id, thumb_path)
                 break
+
+        has_captions = any(n in file_map for n in ("bn.srt", "en.srt"))
+        if has_captions:
+            time.sleep(5)
 
         for srt_name, lang, label in (
             ("bn.srt", "bn", "Bangla"),
