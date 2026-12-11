@@ -2,13 +2,11 @@ name: Noornama YouTube Auto Upload
 
 on:
   schedule:
-    # 09:17 & 10:17 UTC = দুপুর ৩:১৭ ও বিকেল ৪:১৭ (BST)
+    # 09:17 & 10:17 UTC = 3:17 PM & 4:17 PM BST
     - cron: '17 9,10 * * *'
-    # 14:17 & 15:17 UTC = রাত ৮:১৭ ও রাত ৯:১৭ (BST)
+    # 14:17 & 15:17 UTC = 8:17 PM & 9:17 PM BST
     - cron: '17 14,15 * * *'
   workflow_dispatch:
-
-
 
 jobs:
   upload:
