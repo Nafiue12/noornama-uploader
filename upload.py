@@ -77,7 +77,7 @@ def download_file(drive, file_id, dest_path):
 
 def upload_video(youtube, video_path, meta):
     status_body = {
-        "privacyStatus": meta.get("privacyStatus", "private"),
+        "privacyStatus": meta.get("privacyStatus", "unlisted"),
         "selfDeclaredMadeForKids": False,
     }
     if meta.get("publishAt"):
@@ -152,6 +152,36 @@ def upload_caption(youtube, video_id, srt_path, language, name):
                 return False
 
 
+def post_comment(youtube, video_id, comment_text):
+    comment_text = (comment_text or "").strip()
+    if not comment_text:
+        return False
+    for attempt in (1, 2):
+        try:
+            youtube.commentThreads().insert(
+                part="snippet",
+                body={
+                    "snippet": {
+                        "videoId": video_id,
+                        "topLevelComment": {
+                            "snippet": {
+                                "textOriginal": comment_text,
+                            }
+                        },
+                    }
+                },
+            ).execute()
+            print("Auto-comment posted successfully!")
+            return True
+        except Exception as exc:
+            if attempt == 1:
+                print(f"Comment post attempt 1 failed ({exc}); retrying in 5s...")
+                time.sleep(5)
+            else:
+                print(f"Warning: Could not post auto-comment after retry ({exc})")
+                return False
+
+
 def move_folder(drive, folder_id, old_parent_id, new_parent_id):
     drive.files().update(
         fileId=folder_id,
@@ -219,6 +249,12 @@ def main():
                 srt_path = os.path.join(tmpdir, srt_name)
                 download_file(drive, file_map[srt_name], srt_path)
                 upload_caption(youtube, video_id, srt_path, lang, label)
+
+        pinned_comment = meta.get("pinnedComment", "").strip()
+        if pinned_comment and meta.get("privacyStatus", "unlisted") != "private":
+            if not has_captions:
+                time.sleep(5)
+            post_comment(youtube, video_id, pinned_comment)
 
     uploaded_folder_id = get_or_create_uploaded_folder(drive, queue_folder_id)
     move_folder(drive, episode["id"], queue_folder_id, uploaded_folder_id)
